@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turske serije — demo (fallback open tab)</title>
+<style>
+  body{background:#111;color:#fff;font-family:Arial,Helvetica,sans-serif;margin:0}
+  header{background:#0f0f0f;padding:18px;text-align:center;color:#ffcc00;font-size:20px}
+  .container{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;padding:20px}
+  .item{width:200px;cursor:pointer;text-align:center}
+  .item img{width:100%;height:280px;object-fit:cover;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.6);transition:transform .18s}
+  .item img:hover{transform:scale(1.03)}
+  #playerWrap{display:none;padding:20px;text-align:center}
+  video{width:90%;max-width:900px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.7)}
+  .msg{color:#f1c40f;margin-top:10px}
+  .back{display:inline-block;margin-top:14px;color:#ffcc00;cursor:pointer}
+</style>
+</head>
+<body>
+
+<header>🎬 Turske serije — demo</header>
+
+<div class="container" id="grid">
+  <!-- copy/paste items or generate dynamically -->
+  <div class="item" data-url="http://aes1.alphatx.me:80/series/1d5d10bbc8/597f09cf1152/821796.mp4">
+    <img src="https://image.tmdb.org/t/p/w600_and_h900_bestv2/heUxSI3Ul0L53XuziidcWv9GoQo.jpg" alt="">
+    <div>Bir Zamanlar Istanbul – Epizoda 1</div>
+  </div>
+
+  <div class="item" data-url="http://aes1.alphatx.me:80/series/1d5d10bbc8/597f09cf1152/821826.mp4">
+    <img src="https://image.tmdb.org/t/p/w600_and_h900_bestv2/oEzRpYdkULJjv8kN2740CbFc13d.jpg" alt="">
+    <div>Bir Zamanlar Istanbul – Epizoda 2</div>
+  </div>
+
+  <div class="item" data-url="http://aes1.alphatx.me:80/series/1d5d10bbc8/597f09cf1152/821824.mp4">
+    <img src="https://image.tmdb.org/t/p/w600_and_h900_bestv2/3MGWHmUR0ezgQS5FQbjydG2nfLC.jpg" alt="">
+    <div>Bir Zamanlar Istanbul – Epizoda 3</div>
+  </div>
+</div>
+
+<div id="playerWrap">
+  <div><span class="back" onclick="hidePlayer()">← Nazad</span></div>
+  <h2 id="title" style="color:#ffcc00"></h2>
+  <div id="playerArea"></div>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+const grid = document.getElementById('grid');
+const playerWrap = document.getElementById('playerWrap');
+const playerArea = document.getElementById('playerArea');
+const titleEl = document.getElementById('title');
+const msg = document.getElementById('msg');
+
+grid.addEventListener('click', e=>{
+  const item = e.target.closest('.item');
+  if(!item) return;
+  const url = item.dataset.url;
+  const label = item.innerText || 'Video';
+  openPlayer(url,label);
+});
+
+function hidePlayer(){
+  playerWrap.style.display='none';
+  playerArea.innerHTML='';
+  grid.style.display='flex';
+  msg.textContent='';
+  titleEl.textContent='';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function openPlayer(url,label){
+  // show UI
+  grid.style.display='none';
+  playerWrap.style.display='block';
+  titleEl.textContent = label;
+  msg.textContent = 'Pokušavam učitati video...';
+
+  // create video tag
+  playerArea.innerHTML = `
+    <video id="vid" controls playsinline>
+      <source src="${url}" type="video/mp4">
+      Vaš preglednik ne podržava video tag.
+    </video>
+  `;
+
+  const vid = document.getElementById('vid');
+
+  // If browser blocks mixed content, the 'error' event will fire or network state will be 2/3.
+  let handled = false;
+
+  function fallbackOpen(){
+    if(handled) return;
+    handled = true;
+    msg.innerHTML = 'Ne mogu učitati video ovdje (mogući mixed-content / CORS). Otvaram u novom tabu...';
+    // open original URL in new tab so user can play it directly
+    window.open(url, '_blank');
+  }
+
+  // if video metadata loads, clear message
+  vid.addEventListener('loadedmetadata', ()=>{
+    msg.textContent = '';
+    // autoplay attempt: browsers may block autoplay with sound, so muted autoplay might be allowed
+    vid.play().catch(()=>{/*ignore*/});
+  });
+
+  // network error or decode issue -> fallback
+  vid.addEventListener('error', (ev)=>{
+    console.warn('Video error event:', ev);
+    fallbackOpen();
+  });
+
+  // also set timeout: if nothing loads within X seconds, fallback
+  const timeout = setTimeout(()=>{
+    // if readyState still HAVE_NOTHING(0) or HAVE_METADATA(1) low -> fallback
+    if(vid.readyState < 2){ // HAVE_CURRENT_DATA is 2
+      fallbackOpen();
+    }
+  }, 3000);
+
+  // cleanup when user closes/back
+  // handled via hidePlayer
+}
+</script>
+
+</body>
+</html>
